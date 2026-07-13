@@ -6,6 +6,7 @@
   <title>CodeShare</title>
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
   <script src="https://unpkg.com/ace-builds/src-noconflict/ace.js"></script>
+  <script src="https://unpkg.com/ace-builds/src-noconflict/ext-language_tools.js"></script>
   <style type="text/tailwindcss">
     @theme {
       --color-brand: #6366f1;
@@ -207,8 +208,9 @@
     editor.session.setMode('ace/mode/javascript');
 
     editor.setOptions({
-      enableBasicAutocompletion: false,
-      enableLiveAutocompletion: false,
+      enableBasicAutocompletion: true,
+      enableLiveAutocompletion: true,
+      enableSnippets: true,
       showPrintMargin: false,
       highlightActiveLine: true,
       highlightSelectedWord: true,

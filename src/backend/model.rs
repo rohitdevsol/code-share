@@ -6,7 +6,7 @@ pub struct ChatMessage {
 }
 
 #[derive(Serialize,Deserialize,Debug)]
-pub struct Query {
+pub struct QueryParam {
     pub room_id:String,
     pub user_id:String,
 }
