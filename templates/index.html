@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CodeShare</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script src="https://unpkg.com/ace-builds/src-noconflict/ace.js"></script>
+  <style type="text/tailwindcss">
+    @theme {
+      --color-brand: #6366f1;
+      --color-brand-dark: #4f46e5;
+    }
+  </style>
+  <style>
+    /* Ace editor skin overrides to match our dark theme */
+    #aceEditor {
+      font-family: 'JetBrains Mono', 'Fira Code', 'Menlo', monospace !important;
+      font-size: 13.5px !important;
+      line-height: 1.65 !important;
+      background: #13131a !important;
+    }
+    .ace_gutter {
+      background: rgba(10, 10, 16, 0.7) !important;
+      border-right: 1px solid rgba(255, 255, 255, 0.05) !important;
+      color: rgba(255, 255, 255, 0.2) !important;
+    }
+    .ace_gutter-active-line {
+      background: rgba(255, 255, 255, 0.04) !important;
+      color: rgba(255, 255, 255, 0.5) !important;
+    }
+    .ace_active-line {
+      background: rgba(255, 255, 255, 0.03) !important;
+    }
+    .ace_cursor {
+      border-left-color: #818cf8 !important;
+    }
+    .ace_selection {
+      background: rgba(99, 102, 241, 0.28) !important;
+    }
+    .ace_marker-layer .ace_selection {
+      background: rgba(99, 102, 241, 0.28) !important;
+    }
+    .ace_placeholder {
+      color: rgba(255, 255, 255, 0.18) !important;
+      font-style: normal !important;
+    }
+    /* scrollbar */
+    .ace_scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .ace_scrollbar::-webkit-scrollbar-track { background: transparent; }
+    .ace_scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 3px; }
+    .ace_scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.15); }
+    /* Remove Ace's own border */
+    .ace_editor { border: none !important; }
+    /* print margin line — hide it */
+    .ace_print-margin { display: none !important; }
+  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body class="bg-[#0f0f14] min-h-screen text-white" style="font-family: 'Inter', sans-serif;">
+
+  <!-- Header -->
+  <header class="border-b border-white/10 bg-[#13131a]/80 backdrop-blur-sm sticky top-0 z-50">
+    <div class="max-w-screen-xl mx-auto px-4 h-14 flex items-center justify-between">
+
+      <!-- Logo -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 18 22 12 16 6"></polyline>
+            <polyline points="8 6 2 12 8 18"></polyline>
+          </svg>
+        </div>
+        <span class="text-[15px] font-semibold tracking-tight text-white">CodeShare</span>
+      </div>
+
+      <!-- Center: session info -->
+      <div class="hidden sm:flex items-center gap-2 text-xs text-white/40">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span>Live session · 1 participant</span>
+      </div>
+
+      <!-- Right: controls -->
+      <div class="flex items-center gap-2">
+        <!-- Language selector -->
+        <div class="relative">
+          <select id="langSelect" class="text-xs bg-white/5 border border-white/10 text-white/70 rounded-lg pl-3 pr-7 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500/60 cursor-pointer appearance-none">
+            <option value="javascript">JavaScript</option>
+            <option value="typescript">TypeScript</option>
+            <option value="python">Python</option>
+            <option value="rust">Rust</option>
+            <option value="golang">Go</option>
+            <option value="c_cpp">C++</option>
+            <option value="java">Java</option>
+            <option value="html">HTML</option>
+            <option value="css">CSS</option>
+            <option value="sql">SQL</option>
+            <option value="sh">Shell</option>
+            <option value="json">JSON</option>
+          </select>
+          <svg class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-white/30" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </div>
+
+        <!-- New -->
+        <button onclick="newSession()" class="text-xs bg-white/5 border border-white/10 text-white/70 hover:text-white hover:bg-white/10 rounded-lg px-3 py-1.5 transition-all duration-150 cursor-pointer">
+          New
+        </button>
+
+        <!-- Share -->
+        <button onclick="copyLink()" class="text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-medium rounded-lg px-4 py-1.5 transition-all duration-150 flex items-center gap-1.5 cursor-pointer shadow-lg shadow-indigo-900/30">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="18" cy="5" r="3"></circle>
+            <circle cx="6" cy="12" r="3"></circle>
+            <circle cx="18" cy="19" r="3"></circle>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+          </svg>
+          Share
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="max-w-screen-xl mx-auto px-4 py-6 flex flex-col gap-4" style="min-height: calc(100vh - 56px);">
+
+    <!-- Editor card -->
+    <div class="flex-1 flex flex-col rounded-xl border border-white/8 bg-[#13131a] overflow-hidden shadow-2xl shadow-black/40" style="min-height: calc(100vh - 140px);">
+
+      <!-- Toolbar -->
+      <div class="flex items-center justify-between px-4 py-2.5 border-b border-white/8 bg-[#0f0f14]/60 shrink-0">
+        <!-- Traffic lights -->
+        <div class="flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-full bg-[#ff5f57]"></span>
+          <span class="w-3 h-3 rounded-full bg-[#febc2e]"></span>
+          <span class="w-3 h-3 rounded-full bg-[#28c840]"></span>
+        </div>
+
+        <!-- File tab -->
+        <div class="flex items-center gap-1.5 text-xs text-white/40 bg-white/5 rounded-md px-3 py-1 border border-white/8">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-indigo-400">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+          </svg>
+          <span id="fileLabel">main.js</span>
+        </div>
+
+        <!-- Actions -->
+        <div class="flex items-center gap-3 text-xs text-white/30">
+          <button onclick="clearEditor()" class="hover:text-white/60 transition-colors cursor-pointer">Clear</button>
+          <button onclick="copyCode()" class="hover:text-white/60 transition-colors cursor-pointer flex items-center gap-1">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            Copy
+          </button>
+        </div>
+      </div>
+
+      <!-- Ace Editor -->
+      <div id="aceEditor" class="flex-1 w-full"></div>
+
+      <!-- Status bar -->
+      <div class="flex items-center justify-between px-4 py-1.5 border-t border-white/5 bg-[#0f0f14]/60 text-[11px] text-white/25 shrink-0">
+        <div class="flex items-center gap-4">
+          <span id="charCount">0 chars</span>
+          <span id="lineCount">1 line</span>
+          <span id="cursorPos">Ln 1, Col 1</span>
+        </div>
+        <div class="flex items-center gap-4">
+          <span>Spaces: 2</span>
+          <span>UTF-8</span>
+          <span id="langLabel" class="text-indigo-400/70">JavaScript</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom strip -->
+    <div class="flex items-center justify-between text-[11px] text-white/25 px-1">
+      <span>Auto-saved · Changes sync in real-time</span>
+      <span>Press <kbd class="bg-white/8 border border-white/10 rounded px-1.5 py-0.5 text-white/40 font-mono text-[10px]">⌘K</kbd> to focus editor</span>
+    </div>
+  </main>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-[#1e1e2e] border border-white/10 text-white/80 text-sm px-4 py-2.5 rounded-xl shadow-2xl shadow-black/50 flex items-center gap-2.5 opacity-0 translate-y-2 transition-all duration-300 pointer-events-none z-50">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="20 6 9 17 4 12"></polyline>
+    </svg>
+    <span id="toastMsg">Done!</span>
+  </div>
+
+  <script>
+    // Point Ace at unpkg so it can lazy-load modes and themes
+    ace.config.set('basePath', 'https://unpkg.com/ace-builds/src-noconflict/');
+
+    const aceEl = document.getElementById('aceEditor');
+    const editor = ace.edit(aceEl);
+
+    // Theme: one_dark blends best with our indigo palette
+    editor.setTheme('ace/theme/one_dark');
+    editor.session.setMode('ace/mode/javascript');
+
+    editor.setOptions({
+      enableBasicAutocompletion: false,
+      enableLiveAutocompletion: false,
+      showPrintMargin: false,
+      highlightActiveLine: true,
+      highlightSelectedWord: true,
+      displayIndentGuides: true,
+      tabSize: 2,
+      useSoftTabs: true,
+      wrap: false,
+      scrollPastEnd: 0.3,
+      placeholder: '// Paste or type your code here and share the link...',
+      fontSize: '13.5px',
+    });
+
+    editor.renderer.setScrollMargin(12, 12, 0, 0);
+    editor.renderer.setPadding(16);
+    editor.focus();
+
+    // Lang → Ace mode + file extension
+    const langMeta = {
+      javascript: { mode: 'javascript',  file: 'main.js',       label: 'JavaScript' },
+      typescript: { mode: 'typescript',  file: 'main.ts',       label: 'TypeScript' },
+      python:     { mode: 'python',      file: 'main.py',       label: 'Python'     },
+      rust:       { mode: 'rust',        file: 'main.rs',       label: 'Rust'       },
+      golang:     { mode: 'golang',      file: 'main.go',       label: 'Go'         },
+      c_cpp:      { mode: 'c_cpp',       file: 'main.cpp',      label: 'C++'        },
+      java:       { mode: 'java',        file: 'Main.java',     label: 'Java'       },
+      html:       { mode: 'html',        file: 'index.html',    label: 'HTML'       },
+      css:        { mode: 'css',         file: 'styles.css',    label: 'CSS'        },
+      sql:        { mode: 'sql',         file: 'query.sql',     label: 'SQL'        },
+      sh:         { mode: 'sh',          file: 'script.sh',     label: 'Shell'      },
+      json:       { mode: 'json',        file: 'data.json',     label: 'JSON'       },
+    };
+
+    const langSelect  = document.getElementById('langSelect');
+    const langLabel   = document.getElementById('langLabel');
+    const fileLabel   = document.getElementById('fileLabel');
+    const charCountEl = document.getElementById('charCount');
+    const lineCountEl = document.getElementById('lineCount');
+    const cursorPosEl = document.getElementById('cursorPos');
+
+    function updateStatus() {
+      const val   = editor.getValue();
+      const lines = editor.session.getLength();
+      charCountEl.textContent = `${val.length} chars`;
+      lineCountEl.textContent = `${lines} line${lines !== 1 ? 's' : ''}`;
+    }
+
+    function updateCursor() {
+      const pos = editor.getCursorPosition();
+      cursorPosEl.textContent = `Ln ${pos.row + 1}, Col ${pos.column + 1}`;
+    }
+
+    editor.session.on('change', updateStatus);
+    editor.selection.on('changeCursor', updateCursor);
+    updateStatus();
+    updateCursor();
+
+    langSelect.addEventListener('change', () => {
+      const meta = langMeta[langSelect.value];
+      if (!meta) return;
+      editor.session.setMode(`ace/mode/${meta.mode}`);
+      langLabel.textContent  = meta.label;
+      fileLabel.textContent  = meta.file;
+    });
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      toast.classList.replace('opacity-0', 'opacity-100');
+      toast.classList.replace('translate-y-2', 'translate-y-0');
+      setTimeout(() => {
+        toast.classList.replace('opacity-100', 'opacity-0');
+        toast.classList.replace('translate-y-0', 'translate-y-2');
+      }, 2200);
+    }
+
+    function copyLink() {
+      navigator.clipboard.writeText(window.location.href)
+        .then(() => showToast('Link copied to clipboard!'));
+    }
+
+    function copyCode() {
+      const val = editor.getValue();
+      if (!val) return;
+      navigator.clipboard.writeText(val).then(() => showToast('Code copied!'));
+    }
+
+    function clearEditor() {
+      editor.setValue('', -1);
+      editor.focus();
+    }
+
+    function newSession() {
+      if (editor.getValue() && !confirm('Start a new session? Current code will be lost.')) return;
+      clearEditor();
+    }
+
+    // ⌘K / Ctrl+K — focus editor
+    document.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        editor.focus();
+      }
+    });
+  </script>
+</body>
+</html>
