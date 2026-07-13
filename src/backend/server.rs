@@ -15,7 +15,7 @@ async fn main() {
     let cache = Cache::new();
     let app = Router::new()
         .route("/send", get(ws_handler))
-        .route("/history/:id",get(history_handler))
+        .route("/history/{id}",get(history_handler))
         .layer(Extension(Arc::new(cache)))
         .layer(CorsLayer::new().allow_origin(Any));
 
