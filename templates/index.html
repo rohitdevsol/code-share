@@ -80,7 +80,7 @@
       <!-- Center: session info -->
       <div class="hidden sm:flex items-center gap-2 text-xs text-white/40">
         <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-        <span>Live session · 1 participant</span>
+        <span id="participantCount">Live session · 1 participant</span>
       </div>
 
       <!-- Right: controls -->
@@ -105,11 +105,6 @@
             <polyline points="6 9 12 15 18 9"></polyline>
           </svg>
         </div>
-
-        <!-- New -->
-        <button onclick="newSession()" class="text-xs bg-white/5 border border-white/10 text-white/70 hover:text-white hover:bg-white/10 rounded-lg px-3 py-1.5 transition-all duration-150 cursor-pointer">
-          New
-        </button>
 
         <!-- Share -->
         <button onclick="copyLink()" class="text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-medium rounded-lg px-4 py-1.5 transition-all duration-150 flex items-center gap-1.5 cursor-pointer shadow-lg shadow-indigo-900/30">
@@ -197,16 +192,14 @@
   </div>
 
   <script>
-    // Point Ace at unpkg so it can lazy-load modes and themes
+
     ace.config.set('basePath', 'https://unpkg.com/ace-builds/src-noconflict/');
 
     const aceEl = document.getElementById('aceEditor');
     const editor = ace.edit(aceEl);
 
-    // Theme: one_dark blends best with our indigo palette
     editor.setTheme('ace/theme/one_dark');
     editor.session.setMode('ace/mode/javascript');
-
     editor.setOptions({
       enableBasicAutocompletion: true,
       enableLiveAutocompletion: true,
@@ -222,25 +215,24 @@
       placeholder: '// Paste or type your code here and share the link...',
       fontSize: '13.5px',
     });
-
     editor.renderer.setScrollMargin(12, 12, 0, 0);
     editor.renderer.setPadding(16);
     editor.focus();
 
-    // Lang → Ace mode + file extension
+    // --- Lang switcher ---
     const langMeta = {
-      javascript: { mode: 'javascript',  file: 'main.js',       label: 'JavaScript' },
-      typescript: { mode: 'typescript',  file: 'main.ts',       label: 'TypeScript' },
-      python:     { mode: 'python',      file: 'main.py',       label: 'Python'     },
-      rust:       { mode: 'rust',        file: 'main.rs',       label: 'Rust'       },
-      golang:     { mode: 'golang',      file: 'main.go',       label: 'Go'         },
-      c_cpp:      { mode: 'c_cpp',       file: 'main.cpp',      label: 'C++'        },
-      java:       { mode: 'java',        file: 'Main.java',     label: 'Java'       },
-      html:       { mode: 'html',        file: 'index.html',    label: 'HTML'       },
-      css:        { mode: 'css',         file: 'styles.css',    label: 'CSS'        },
-      sql:        { mode: 'sql',         file: 'query.sql',     label: 'SQL'        },
-      sh:         { mode: 'sh',          file: 'script.sh',     label: 'Shell'      },
-      json:       { mode: 'json',        file: 'data.json',     label: 'JSON'       },
+      javascript: { mode: 'javascript', file: 'main.js',    label: 'JavaScript' },
+      typescript: { mode: 'typescript', file: 'main.ts',    label: 'TypeScript' },
+      python:     { mode: 'python',     file: 'main.py',    label: 'Python'     },
+      rust:       { mode: 'rust',       file: 'main.rs',    label: 'Rust'       },
+      golang:     { mode: 'golang',     file: 'main.go',    label: 'Go'         },
+      c_cpp:      { mode: 'c_cpp',      file: 'main.cpp',   label: 'C++'        },
+      java:       { mode: 'java',       file: 'Main.java',  label: 'Java'       },
+      html:       { mode: 'html',       file: 'index.html', label: 'HTML'       },
+      css:        { mode: 'css',        file: 'styles.css', label: 'CSS'        },
+      sql:        { mode: 'sql',        file: 'query.sql',  label: 'SQL'        },
+      sh:         { mode: 'sh',         file: 'script.sh',  label: 'Shell'      },
+      json:       { mode: 'json',       file: 'data.json',  label: 'JSON'       },
     };
 
     const langSelect  = document.getElementById('langSelect');
@@ -250,10 +242,17 @@
     const lineCountEl = document.getElementById('lineCount');
     const cursorPosEl = document.getElementById('cursorPos');
 
+    langSelect.addEventListener('change', () => {
+      const meta = langMeta[langSelect.value];
+      if (!meta) return;
+      editor.session.setMode(`ace/mode/${meta.mode}`);
+      langLabel.textContent = meta.label;
+      fileLabel.textContent = meta.file;
+    });
+
     function updateStatus() {
-      const val   = editor.getValue();
       const lines = editor.session.getLength();
-      charCountEl.textContent = `${val.length} chars`;
+      charCountEl.textContent = `${editor.session.getValue().length} chars`;
       lineCountEl.textContent = `${lines} line${lines !== 1 ? 's' : ''}`;
     }
 
@@ -267,14 +266,6 @@
     updateStatus();
     updateCursor();
 
-    langSelect.addEventListener('change', () => {
-      const meta = langMeta[langSelect.value];
-      if (!meta) return;
-      editor.session.setMode(`ace/mode/${meta.mode}`);
-      langLabel.textContent  = meta.label;
-      fileLabel.textContent  = meta.file;
-    });
-
     function showToast(msg) {
       const toast = document.getElementById('toast');
       document.getElementById('toastMsg').textContent = msg;
@@ -286,13 +277,8 @@
       }, 2200);
     }
 
-    function copyLink() {
-      navigator.clipboard.writeText(window.location.href)
-        .then(() => showToast('Link copied to clipboard!'));
-    }
-
     function copyCode() {
-      const val = editor.getValue();
+      const val = editor.session.getValue();
       if (!val) return;
       navigator.clipboard.writeText(val).then(() => showToast('Code copied!'));
     }
@@ -303,17 +289,81 @@
     }
 
     function newSession() {
-      if (editor.getValue() && !confirm('Start a new session? Current code will be lost.')) return;
+      if (editor.session.getValue() && !confirm('Start a new session? Current code will be lost.')) return;
       clearEditor();
     }
 
-    // ⌘K / Ctrl+K — focus editor
     document.addEventListener('keydown', (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
         editor.focus();
       }
     });
+
+    function generateUniqueId() {
+      return Math.random().toString(30);
+    }
+
+    const userId = generateUniqueId();
+    const roomId = new URLSearchParams(window.location.search).get('room_id') || generateUniqueId();
+    const socket = new WebSocket(`ws://localhost:4000/send?user_id=${userId}&room_id=${roomId}`);
+
+    function copyLink() {
+      const shareUrl = `${window.location.origin}${window.location.pathname}?room_id=${roomId}`;
+      navigator.clipboard.writeText(shareUrl).then(() => showToast('Link copied to clipboard!'));
+    }
+
+    async function fetchHistory(id) {
+      try {
+        const response = await fetch(`http://localhost:4000/history/${id}`);
+        if (response.ok) {
+          const data = await response.text();
+          if (data) editor.setValue(data, -1);
+        }
+      } catch (e) {
+        console.log(e);
+      }
+    }
+
+    window.addEventListener('load', () => {
+      console.log(`User ID ${userId} and Room ID ${roomId}`);
+      fetchHistory(roomId);
+    });
+
+    let isRemoteUpdate = false;
+
+    socket.onopen = () => {
+      console.log('Websocket connection opened');
+      editor.session.on('change', () => {
+        if (isRemoteUpdate) return;
+        const message = { code: editor.session.getValue(), userId };
+        socket.send(JSON.stringify(message));
+      });
+    };
+
+    socket.onmessage = (event) => {
+      const message = JSON.parse(event.data);
+
+      if (message.msg_type === 'count') {
+        const n = message.count;
+        document.getElementById('participantCount').textContent =
+          `Live session · ${n} participant${n !== 1 ? 's' : ''}`;
+        return;
+      }
+
+      if (message.code === editor.session.getValue()) return;
+      isRemoteUpdate = true;
+      const cursor = editor.getCursorPosition();
+      const scroll = { top: editor.renderer.getScrollTop(), left: editor.renderer.getScrollLeft() };
+      editor.session.setValue(message.code);
+      editor.moveCursorToPosition(cursor);
+      editor.renderer.scrollToY(scroll.top);
+      editor.renderer.scrollToX(scroll.left);
+      isRemoteUpdate = false;
+    };
+
+    socket.onerror = (err) => console.log(err);
+    socket.onclose = () => console.log('Disconnected');
   </script>
 </body>
 </html>
