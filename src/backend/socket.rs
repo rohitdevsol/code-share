@@ -6,7 +6,7 @@ use axum::extract::ws::{Message, WebSocket};
 use axum::response::IntoResponse;
 use tokio::sync::mpsc;
 use crate::cache::Cache;
-use crate::model::{ChatMessage, Client, QueryParam, Response};
+use crate::model::{ChatMessage, Client, QueryParam, ServerMessage};
 
 pub async fn ws_handler(
    Extension(cache): Extension<Arc<Cache>>,
@@ -17,25 +17,21 @@ pub async fn ws_handler(
     ws.on_upgrade(move |socket| handle_socket(socket,cache,params))
 }
 
-async fn handle_socket(socket:WebSocket, cache:Arc<Cache>, query_param: QueryParam)  {
-
+async fn handle_socket(socket: WebSocket, cache: Arc<Cache>, query_param: QueryParam) {
     let (tx, mut rx) = mpsc::unbounded_channel();
     let socket = Arc::new(Mutex::new(socket));
 
     cache.add_client(
         query_param.room_id.clone(),
-        Client{
-            user_id:query_param.user_id.clone(),
-            sender:tx
-        }
+        Client { user_id: query_param.user_id.clone(), sender: tx },
     );
+    broadcast_count(&cache, &query_param.room_id);
 
     loop {
         tokio::select! {
             Some(msg) = rx.recv() => {
-                println!("Sending message to client");
                 let mut socket = socket.lock().await;
-                if socket.send(msg).await.is_err(){
+                if socket.send(msg).await.is_err() {
                     println!("Error sending message to client. closing connection");
                     break;
                 }
@@ -43,48 +39,48 @@ async fn handle_socket(socket:WebSocket, cache:Arc<Cache>, query_param: QueryPar
             result = async {
                 let mut socket = socket.lock().await;
                 socket.recv().await
-            }=>{
-                match result{
-                    Some(Ok(msg))=>{
+            } => {
+                match result {
+                    Some(Ok(msg)) => {
                         match msg {
-                            Message::Text(txt)=>{
-                                println!("Received text message:{}",txt);
-                                if let Ok(new_msg) = serde_json::from_str::<ChatMessage>(&txt){
-                                    cache.add_data(
-                                        query_param.room_id.clone(),
-                                        new_msg.code.clone()
-                                    );
-                                    //check what clients are connected
-                                    if let Some(clients) = cache.get_client(&query_param.room_id){
+                            Message::Text(txt) => {
+                                if let Ok(new_msg) = serde_json::from_str::<ChatMessage>(&txt) {
+                                    cache.add_data(query_param.room_id.clone(), new_msg.code.clone());
+                                    if let Some(clients) = cache.get_client(&query_param.room_id) {
                                         for client in clients {
-                                            println!("Broadcasting message to {:?}",client.user_id);
-                                            let response = Response {
-                                                room_id:query_param.room_id.clone(),
-                                                code:new_msg.code.clone()
+                                            let response = ServerMessage::Code {
+                                                room_id: query_param.room_id.clone(),
+                                                code: new_msg.code.clone(),
                                             };
-
                                             let _ = client.sender.send(Message::text(serde_json::to_string(&response).unwrap()));
                                         }
                                     }
-                                    // if there are no clients connected
-                                    else {
-                                        print!("No clients found in room:{}",query_param.room_id);
-                                    }
-                                }else {
-                                    //we are not able to parse the msg
-                                    println!("Failed to deserialize message: {}",txt);
                                 }
                             }
-                            Message::Close(_)=>{
+                            Message::Close(_) => {
                                 println!("Client Disconnected");
+                                break;
                             }
-                            _=>{}
+                            _ => {}
                         }
                     }
-                    _ => break
+                    _ => break,
                 }
             }
         }
     }
 
+    cache.remove_client(&query_param.room_id, &query_param.user_id);
+    broadcast_count(&cache, &query_param.room_id);
+}
+
+fn broadcast_count(cache: &Cache, room_id: &str) {
+    let count = cache.get_client_count(room_id);
+    if let Ok(json) = serde_json::to_string(&ServerMessage::Count { count }) {
+        if let Some(clients) = cache.get_client(room_id) {
+            for client in clients {
+                let _ = client.sender.send(Message::text(json.clone()));
+            }
+        }
+    }
 }

@@ -11,10 +11,11 @@ pub struct QueryParam {
     pub user_id:String,
 }
 
-#[derive(Serialize,Clone)]
-pub struct Response {
-    pub room_id:String,
-    pub code:String,
+#[derive(Serialize, Clone)]
+#[serde(tag = "msg_type", rename_all = "snake_case")]
+pub enum ServerMessage {
+    Code { room_id: String, code: String },
+    Count { count: usize },
 }
 
 // this will be used for caching
