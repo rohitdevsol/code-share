@@ -28,7 +28,7 @@ async fn history_handler(
     Path(id):Path<String>,
     Extension(cache):Extension<Arc<Cache>>
 )->Result<String,StatusCode>{
-    match cache.get_data(&id) {
+    match cache.get_data(&id).await {
         Some(code) => Ok(code),
         None => Err(StatusCode::NOT_FOUND)
     }

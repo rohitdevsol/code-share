@@ -24,8 +24,8 @@ async fn handle_socket(socket: WebSocket, cache: Arc<Cache>, query_param: QueryP
     cache.add_client(
         query_param.room_id.clone(),
         Client { user_id: query_param.user_id.clone(), sender: tx },
-    );
-    broadcast_count(&cache, &query_param.room_id);
+    ).await;
+    broadcast_count(&cache, &query_param.room_id).await;
 
     loop {
         tokio::select! {
@@ -45,8 +45,8 @@ async fn handle_socket(socket: WebSocket, cache: Arc<Cache>, query_param: QueryP
                         match msg {
                             Message::Text(txt) => {
                                 if let Ok(new_msg) = serde_json::from_str::<ChatMessage>(&txt) {
-                                    cache.add_data(query_param.room_id.clone(), new_msg.code.clone());
-                                    if let Some(clients) = cache.get_client(&query_param.room_id) {
+                                    cache.add_data(query_param.room_id.clone(), new_msg.code.clone()).await;
+                                    if let Some(clients) = cache.get_client(&query_param.room_id).await {
                                         for client in clients {
                                             let response = ServerMessage::Code {
                                                 room_id: query_param.room_id.clone(),
@@ -70,14 +70,14 @@ async fn handle_socket(socket: WebSocket, cache: Arc<Cache>, query_param: QueryP
         }
     }
 
-    cache.remove_client(&query_param.room_id, &query_param.user_id);
-    broadcast_count(&cache, &query_param.room_id);
+    cache.remove_client(&query_param.room_id, &query_param.user_id).await;
+    broadcast_count(&cache, &query_param.room_id).await;
 }
 
-fn broadcast_count(cache: &Cache, room_id: &str) {
-    let count = cache.get_client_count(room_id);
+async fn broadcast_count(cache: &Cache, room_id: &str) {
+    let count = cache.get_client_count(room_id).await;
     if let Ok(json) = serde_json::to_string(&ServerMessage::Count { count }) {
-        if let Some(clients) = cache.get_client(room_id) {
+        if let Some(clients) = cache.get_client(room_id).await {
             for client in clients {
                 let _ = client.sender.send(Message::text(json.clone()));
             }
